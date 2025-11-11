@@ -95,29 +95,6 @@ def get_clip_embedding(image_path: Path) -> np.ndarray:
         return None
 
 
-def classify_image(image_path: Path) -> str:
-    """(п.4 ТЗ) Классифицирует 1 фото (CLIP + LogReg) с учётом уверенности."""
-    try:
-        emb = get_clip_embedding(image_path)
-        if emb is None:
-            return "Другое"
-
-        # predict_proba -> массив вероятностей по классам
-        probs = clf.predict_proba([emb])[0]  # shape [n_classes]
-        best_idx = np.argmax(probs)
-        label = clf.classes_[best_idx]
-        confidence = float(probs[best_idx])
-
-        # МЯГКИЙ ПОРОГ: если модель сильно не уверена — считаем, что это "Другое"
-        # (порог можно подбирать: 0.4, 0.5, 0.6...)
-        MIN_CONFIDENCE = 0.45
-
-        if confidence < MIN_CONFIDENCE:
-            return "Другое"
-
-        return label
-    except Exception:
-        return "Другое"
 
 
 def classify_image_with_conf(image_path: Path):

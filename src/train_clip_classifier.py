@@ -1,13 +1,14 @@
 import os
 from pathlib import Path
+
 import torch
 import numpy as np
 from PIL import Image
 from transformers import CLIPProcessor, CLIPModel
 from sklearn.linear_model import LogisticRegression
 import joblib
-from config import CLIP_MODEL_NAME, CLASSIFIER_PATH, TRAIN_DATA_ROOT
 
+from config import CLIP_MODEL_NAME, CLASSIFIER_PATH, TRAIN_DATA_ROOT
 
 # !!! ВАЖНО: Сопоставьте имена папок с русскими метками
 FOLDER_TO_LABEL = {
@@ -22,9 +23,6 @@ FOLDER_TO_LABEL = {
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
-OUTPUT_MODEL_PATH = "../clip_room_classifier.joblib"
-
-# --- 2. ЗАГРУЗКА CLIP ---
 print(f"Загружаем CLIP-модель {CLIP_MODEL_NAME}...")
 clip_model = CLIPModel.from_pretrained(CLIP_MODEL_NAME).to(DEVICE)
 clip_processor = CLIPProcessor.from_pretrained(CLIP_MODEL_NAME)
@@ -41,7 +39,7 @@ def iter_images_in_folder(folder: Path):
                 yield Path(root) / fname
 
 
-def get_image_embedding(path: Path) -> np.ndarray:
+def get_image_embedding(path: Path) -> np.ndarray | None:
     """Получает векторное представление (embedding) для одного фото."""
     try:
         image = Image.open(path).convert("RGB")
@@ -90,23 +88,27 @@ print(f"\nВсего обучающих примеров: {len(y)}")
 
 # --- 4. ОБУЧЕНИЕ КЛАССИФИКАТОРА ---
 print("\nОбучаем LogisticRegression на embedding'ах CLIP...")
-# Мы используем простой, но быстрый классификатор
 clf = LogisticRegression(
     max_iter=1000,
     n_jobs=-1,
-    multi_class="auto"
+    multi_class="auto",
+    # при сильном дисбалансе классов можно включить:
+    # class_weight="balanced",
 )
 clf.fit(X, y)
 print("Обучение завершено.\n")
 
 # --- 5. СОХРАНЕНИЕ ---
+# Создадим директорию, если что
+CLASSIFIER_PATH.parent.mkdir(parents=True, exist_ok=True)
+
 joblib.dump(
     {
         "clf": clf,
         "clip_model_name": CLIP_MODEL_NAME,
         "labels": sorted(list(set(y))),
     },
-    OUTPUT_MODEL_PATH,
+    CLASSIFIER_PATH,
 )
-print(f"Модель сохранена в {OUTPUT_MODEL_PATH}")
+print(f"Модель сохранена в {CLASSIFIER_PATH}")
 print("Обучение полностью завершено!")
